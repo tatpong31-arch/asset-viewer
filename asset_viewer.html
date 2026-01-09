@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Asset Information</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .container {
+            max-width: 600px;
+            width: 100%;
+        }
+        .card {
+            background: white;
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #667eea;
+        }
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            animation: spin 1s linear infinite;
+            margin: 20px auto;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .error {
+            background: #fed7d7;
+            color: #742a2a;
+            padding: 20px;
+            border-radius: 10px;
+            border-left: 4px solid #fc8181;
+        }
+        h1 {
+            color: #667eea;
+            margin-bottom: 30px;
+            font-size: 1.8em;
+            text-align: center;
+        }
+        .field {
+            margin-bottom: 20px;
+            padding: 15px;
+            background: #f7fafc;
+            border-radius: 10px;
+            border-left: 4px solid #667eea;
+        }
+        .field-label {
+            font-weight: bold;
+            color: #667eea;
+            font-size: 0.9em;
+            margin-bottom: 5px;
+            display: block;
+        }
+        .field-value {
+            color: #333;
+            font-size: 1.1em;
+            word-wrap: break-word;
+        }
+        .asset-image {
+            width: 100%;
+            max-width: 400px;
+            margin: 20px auto;
+            display: block;
+            border-radius: 10px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        }
+        .timestamp {
+            text-align: center;
+            color: #718096;
+            font-size: 0.85em;
+            margin-top: 20px;
+            padding-top: 20px;
+            border-top: 1px solid #e2e8f0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="card">
+            <div id="content">
+                <div class="loading">
+                    <div class="spinner"></div>
+                    <p>Loading asset information...</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Configuration - REPLACE THESE VALUES
+        const SHEET_ID = '1xiSmyJiYPakBEcmY6Rdzd7nmKGosIqPH';  // Replace with your Sheet ID
+        const API_KEY = 'AIzaSyAYrNjVLQrOlFNRaqFVZr379FjPufc8tAo';    // Replace with your API Key
+        const SHEET_NAME = 'อุปกรณ์ และเครื่องใช้สำนักงาน';
+        
+        // Column mapping (0-indexed)
+        const COLUMNS = {
+            'NO': 0,
+            'รหัสสินทรัพย์': 4,
+            'ชื่อสินทรัพย์': 5,
+            'เลขที่เอกสารอ้างอิง': 7,
+            'วันที่ซื้อสินทรัพย์': 8,
+            'อายุสินทรัพย์ (ปี)': 9,
+            'แผนก': 12,
+            'ผู้ถือครอง': 13,
+            'รูปภาพทรัพย์สิน': 14
+        };
+
+        // Get asset code from URL parameter
+        const urlParams = new URLSearchParams(window.location.search);
+        const assetCode = urlParams.get('asset');
+
+        if (!assetCode) {
+            showError('No asset code provided in URL');
+        } else {
+            loadAssetData(assetCode);
+        }
+
+        async function loadAssetData(assetCode) {
+            try {
+                // Build Google Sheets API URL
+                const range = encodeURIComponent(`${SHEET_NAME}!A:Z`);
+                const url = `https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}/values/${range}?key=${API_KEY}`;
+                
+                const response = await fetch(url);
+                
+                if (!response.ok) {
+                    throw new Error(`API Error: ${response.status} ${response.statusText}`);
+                }
+                
+                const data = await response.json();
+                const rows = data.values;
+                
+                if (!rows || rows.length === 0) {
+                    throw new Error('No data found in spreadsheet');
+                }
+                
+                // Find the row with matching asset code
+                let assetRow = null;
+                for (let i = 1; i < rows.length; i++) {
+                    if (rows[i][COLUMNS['รหัสสินทรัพย์']] === assetCode) {
+                        assetRow = rows[i];
+                        break;
+                    }
+                }
+                
+                if (!assetRow) {
+                    throw new Error(`Asset code "${assetCode}" not found`);
+                }
+                
+                // Display asset information
+                displayAsset(assetRow, assetCode);
+                
+            } catch (error) {
+                console.error('Error:', error);
+                showError(error.message);
+            }
+        }
+
+        function displayAsset(row, assetCode) {
+            const fields = [
+                { label: 'รหัสสินทรัพย์', value: row[COLUMNS['รหัสสินทรัพย์']] || assetCode },
+                { label: 'ชื่อสินทรัพย์', value: row[COLUMNS['ชื่อสินทรัพย์']] || '-' },
+                { label: 'เลขที่เอกสารอ้างอิง', value: row[COLUMNS['เลขที่เอกสารอ้างอิง']] || '-' },
+                { label: 'วันที่ซื้อสินทรัพย์', value: formatDate(row[COLUMNS['วันที่ซื้อสินทรัพย์']]) },
+                { label: 'อายุสินทรัพย์ (ปี)', value: row[COLUMNS['อายุสินทรัพย์ (ปี)']] ? row[COLUMNS['อายุสินทรัพย์ (ปี)']] + ' ปี' : '-' },
+                { label: 'แผนก', value: row[COLUMNS['แผนก']] || '-' },
+                { label: 'ผู้ถือครอง', value: row[COLUMNS['ผู้ถือครอง']] || '-' }
+            ];
+
+            let html = '<h1>📦 Asset Information</h1>';
+            
+            fields.forEach(field => {
+                html += `
+                    <div class="field">
+                        <span class="field-label">${field.label}</span>
+                        <div class="field-value">${field.value}</div>
+                    </div>
+                `;
+            });
+            
+            // Add timestamp
+            const now = new Date();
+            html += `<div class="timestamp">Last updated: ${now.toLocaleString('th-TH')}</div>`;
+            
+            document.getElementById('content').innerHTML = html;
+        }
+
+        function formatDate(dateValue) {
+            if (!dateValue) return '-';
+            
+            // Try to parse the date
+            try {
+                const date = new Date(dateValue);
+                if (!isNaN(date.getTime())) {
+                    return date.toLocaleDateString('th-TH', {
+                        year: 'numeric',
+                        month: 'long',
+                        day: 'numeric'
+                    });
+                }
+            } catch (e) {
+                // If parsing fails, return as is
+            }
+            
+            return dateValue;
+        }
+
+        function showError(message) {
+            document.getElementById('content').innerHTML = `
+                <div class="error">
+                    <h2>❌ Error</h2>
+                    <p>${message}</p>
+                    <br>
+                    <p><strong>Please check:</strong></p>
+                    <ul style="margin-left: 20px; margin-top: 10px;">
+                        <li>Google Sheet ID is correct</li>
+                        <li>API Key is valid</li>
+                        <li>Sheet is publicly accessible</li>
+                        <li>Asset code exists in the sheet</li>
+                    </ul>
+                </div>
+            `;
+        }
+    </script>
+</body>
+</html>
